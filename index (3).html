@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zar3Tech</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+ body{font-family:Cairo,system-ui,sans-serif;background:radial-gradient(circle at 50% -10%,#1d5c43,#0b1f18 55%,#07130f);min-height:100vh;color:#e9f5ee;margin:0;padding:22px 18px;text-align:center}
+ main{max-width:430px;margin:auto}
+ h1{font-size:34px;font-weight:800;letter-spacing:1px;margin:6px 0 0;direction:ltr;background:linear-gradient(90deg,#b8f5c8,#4fd1a1);-webkit-background-clip:text;background-clip:text;color:transparent}
+ .sub{margin:0;color:#9fc3b1;font-size:15px}
+ #status{color:#7fe0b0;font-size:14px;margin:10px 0 14px}
+ .btn{display:block;width:100%;box-sizing:border-box;background:linear-gradient(135deg,#34d399,#0f9d6e);color:#04150e;font:800 18px Cairo,sans-serif;padding:15px;border:1px solid transparent;border-radius:16px;margin:12px 0;cursor:pointer;box-shadow:0 10px 26px #10b98140}
+ .alt{background:#ffffff0d;color:#d9f5e6;border-color:#ffffff26;box-shadow:none}
+ .file{display:none}
+ select{width:100%;padding:12px;border-radius:14px;background:#10281f;color:#d9f5e6;border:1px solid #ffffff26;font:15px Cairo,sans-serif;margin-bottom:14px}
+ #frame{position:relative;display:none;overflow:hidden;border-radius:20px;border:1px solid #4fd1a166;box-shadow:0 16px 40px #0007}
+ #preview{display:block;width:100%}
+ #laser{display:none;position:absolute;left:0;right:0;top:0;height:2px;background:#8fffc4;box-shadow:0 0 22px 10px #34d39980}
+ .scan #laser{display:block;animation:sweep 1.3s ease-in-out infinite alternate}
+ .scan::after{content:"";position:absolute;inset:0;background:linear-gradient(#8fffc426 1px,transparent 1px) 0 0/100% 28px,linear-gradient(90deg,#8fffc426 1px,transparent 1px) 0 0/28px 100%}
+ @keyframes sweep{from{top:0}to{top:calc(100% - 2px)}}
+ #card{display:none;background:#ffffff10;border:1px solid #ffffff22;border-radius:20px;padding:20px;margin-top:14px;text-align:right;line-height:1.8}
+ #card h2{margin:0 0 8px;font-size:23px;color:#b8f5c8}
+ small{color:#8fae9f}
+</style>
+</head>
+<body>
+<main>
+ <h1>Zar3Tech</h1>
+ <p class="sub">مساعدك الذكي في الغيط</p>
+ <p id="status">بنجهز الموديل، استنى شوية...</p>
+ <label class="btn">صوّر ورقة النبات<input class="file" type="file" accept="image/*" capture="environment" disabled></label>
+ <label class="btn alt">ارفع صورة من الموبايل<input class="file" type="file" accept="image/*" disabled></label>
+ <select id="gov"></select>
+ <div id="frame"><img id="preview" alt="صورة الورقة"><div id="laser"></div></div>
+ <div id="card"></div>
+ <p><small>طماطم، بطاطس، ذرة، فلفل، فراولة. النصايح إرشادية ومش بديل للمهندس الزراعي.</small></p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script>
+const INFO = {"Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot": {"crop": "ذرة", "disease": "تبقع الأوراق الرمادي", "todo": "تابع انتشار البقع في الغيط، واسأل المهندس الزراعي. بعد الحصاد اتخلص من بقايا الذرة، ومتزرعش ذرة ورا ذرة.", "spray": true, "audio": "v0.mp3"}, "Corn_(maize)___Common_rust_": {"crop": "ذرة", "disease": "الصدأ الشائع", "todo": "راقب الورق كل كام يوم. لو البثرات بتزيد بسرعة اسأل المهندس الزراعي. الموسم الجاي اختار صنف مقاوم.", "spray": true, "audio": "v1.mp3"}, "Corn_(maize)___Northern_Leaf_Blight": {"crop": "ذرة", "disease": "لفحة الأوراق الشمالية", "todo": "تابع انتشار البقع الطويلة، واسأل المهندس الزراعي. بعد الحصاد اتخلص من بقايا الزرع، واعمل دورة زراعية.", "spray": true, "audio": "v2.mp3"}, "Corn_(maize)___healthy": {"crop": "ذرة", "disease": "سليمة", "todo": "الورقة شكلها سليم. كمل متابعة الغيط.", "spray": false, "audio": "v3.mp3"}, "Pepper,_bell___Bacterial_spot": {"crop": "فلفل", "disease": "التبقع البكتيري", "todo": "شيل الورق المصاب بعيد عن الزرع. متشتغلش في الزرع وهو مبلول، ونضف إيدك وأدواتك، وبلاش الري بالرش.", "spray": true, "audio": "v4.mp3"}, "Pepper,_bell___healthy": {"crop": "فلفل", "disease": "سليمة", "todo": "الورقة شكلها سليم. كمل متابعة الزرع.", "spray": false, "audio": "v5.mp3"}, "Potato___Early_blight": {"crop": "بطاطس", "disease": "الندوة المبكرة", "todo": "شيل الورق المصاب، وبلاش الري بالرش، واسأل المهندس الزراعي عن العلاج المناسب.", "spray": true, "audio": "v6.mp3"}, "Potato___Late_blight": {"crop": "بطاطس", "disease": "الندوة المتأخرة", "todo": "ده مرض سريع جدا. شيل النباتات المصابة وأعدمها، وبلاش الري بالرش، وكلم المهندس الزراعي النهارده.", "spray": true, "audio": "v7.mp3"}, "Potato___healthy": {"crop": "بطاطس", "disease": "سليمة", "todo": "الورقة شكلها سليم. كمل متابعة الزرع.", "spray": false, "audio": "v8.mp3"}, "Strawberry___Leaf_scorch": {"crop": "فراولة", "disease": "احتراق الأوراق", "todo": "شيل الورق المصاب، وبلاش تبل الورق في الري، وحسن التهوية بين النباتات، واسأل المهندس الزراعي.", "spray": true, "audio": "v9.mp3"}, "Strawberry___healthy": {"crop": "فراولة", "disease": "سليمة", "todo": "الورقة شكلها سليم. كمل متابعة الزرع.", "spray": false, "audio": "v10.mp3"}, "Tomato___Bacterial_spot": {"crop": "طماطم", "disease": "التبقع البكتيري", "todo": "شيل الورق المصاب. متشتغلش في الزرع وهو مبلول، ونضف إيدك وأدواتك، وبلاش الري بالرش.", "spray": true, "audio": "v11.mp3"}, "Tomato___Early_blight": {"crop": "طماطم", "disease": "الندوة المبكرة", "todo": "شيل الورق السفلي المصاب وارميه بعيد، وبلاش الري بالرش، واسأل المهندس الزراعي.", "spray": true, "audio": "v12.mp3"}, "Tomato___Late_blight": {"crop": "طماطم", "disease": "الندوة المتأخرة", "todo": "ده مرض سريع جدا. شيل النباتات المصابة وأعدمها، وبلاش الري بالرش، وكلم المهندس الزراعي النهارده.", "spray": true, "audio": "v13.mp3"}, "Tomato___Leaf_Mold": {"crop": "طماطم", "disease": "عفن الأوراق", "todo": "زود التهوية وقلل الرطوبة، وشيل الورق المصاب، وبلاش تبل الورق في الري.", "spray": true, "audio": "v14.mp3"}, "Tomato___Septoria_leaf_spot": {"crop": "طماطم", "disease": "تبقع سبتوريا", "todo": "شيل الورق السفلي المصاب، وبلاش الري بالرش، ونضف أدواتك، واسأل المهندس الزراعي.", "spray": true, "audio": "v15.mp3"}, "Tomato___Spider_mites Two-spotted_spider_mite": {"crop": "طماطم", "disease": "العنكبوت الأحمر", "todo": "بص تحت الورق، ومتسيبش الزرع يعطش، وقلل التراب حواليه، واسأل المهندس الزراعي عن المكافحة.", "spray": true, "audio": "v16.mp3"}, "Tomato___Target_Spot": {"crop": "طماطم", "disease": "التبقع الهدفي", "todo": "شيل الورق المصاب، وحسن التهوية، وبلاش الري بالرش، واسأل المهندس الزراعي.", "spray": true, "audio": "v17.mp3"}, "Tomato___Tomato_Yellow_Leaf_Curl_Virus": {"crop": "طماطم", "disease": "فيروس تجعد واصفرار الأوراق", "todo": "الفيروس ملوش علاج بالرش. شيل النبات المصاب، وكافح الذبابة البيضا اللي بتنقله بمساعدة المهندس الزراعي.", "spray": false, "audio": "v18.mp3"}, "Tomato___Tomato_mosaic_virus": {"crop": "طماطم", "disease": "فيروس الموزايك", "todo": "الفيروس ملوش علاج. شيل النبات المصاب، واغسل إيدك ونضف أدواتك قبل ما تلمس نبات تاني.", "spray": false, "audio": "v19.mp3"}, "Tomato___healthy": {"crop": "طماطم", "disease": "سليمة", "todo": "الورقة شكلها سليم. كمل متابعة الزرع.", "spray": false, "audio": "v20.mp3"}};
+const WEATHER = {"ok": "الجو مناسب للرش دلوقتي. اسأل المهندس الزراعي قبل ما تستخدم أي مبيد.", "wind": "بلاش ترش دلوقتي، سرعة الهوا مش مناسبة.", "hot": "بلاش ترش دلوقتي، الجو حر.", "rain": "بلاش ترش دلوقتي، في احتمال مطر."};
+const $ = id => document.getElementById(id);
+const player = new Audio();
+let session, meta;
+
+async function init() {
+  try {
+    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+    meta = await (await fetch("classes.json")).json();
+    session = await ort.InferenceSession.create("model.onnx");
+    document.querySelectorAll(".file").forEach(f => f.disabled = false);
+    $("status").textContent = "جاهز";
+  } catch (e) {
+    $("status").textContent = "مشكلة في التحميل: " + e.message;
+  }
+}
+
+function toTensor(img) {
+  const s = meta.size, c = document.createElement("canvas");
+  c.width = c.height = s;
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, s, s);
+  const px = ctx.getImageData(0, 0, s, s).data;
+  const d = new Float32Array(3 * s * s);
+  for (let i = 0; i < s * s; i++)
+    for (let k = 0; k < 3; k++)
+      d[k * s * s + i] = (px[i * 4 + k] / 255 - meta.mean[k]) / meta.std[k];
+  return new ort.Tensor("float32", d, [1, 3, s, s]);
+}
+
+function play(list) {
+  let i = 0;
+  player.onended = () => { if (++i < list.length) { player.src = list[i]; player.play(); } };
+  player.src = list[0];
+  player.play().catch(() => {});
+}
+
+const GOVS = {"القاهرة":[30.04,31.24],"الجيزة":[30.01,31.21],"الإسكندرية":[31.20,29.92],"القليوبية":[30.46,31.18],"المنوفية":[30.55,31.01],"الغربية":[30.79,31.00],"الدقهلية":[31.04,31.38],"الشرقية":[30.59,31.50],"البحيرة":[31.03,30.47],"كفر الشيخ":[31.11,30.94],"دمياط":[31.42,31.81],"بورسعيد":[31.27,32.30],"الإسماعيلية":[30.60,32.27],"السويس":[29.97,32.55],"الفيوم":[29.31,30.84],"بني سويف":[29.07,31.10],"المنيا":[28.09,30.75],"أسيوط":[27.18,31.18],"سوهاج":[26.56,31.69],"قنا":[26.16,32.72],"الأقصر":[25.69,32.64],"أسوان":[24.09,32.90],"مطروح":[31.35,27.25],"الوادي الجديد":[25.44,30.55],"البحر الأحمر":[27.26,33.81],"شمال سيناء":[31.13,33.80],"جنوب سيناء":[28.24,33.62]};
+$("gov").add(new Option("حدد مكاني تلقائي", ""));
+Object.keys(GOVS).forEach(g => $("gov").add(new Option(g, g)));
+let spot = null;
+function locate() {
+  return new Promise(done => {
+    if (spot) return done(spot);
+    if (!navigator.geolocation) return done(null);
+    navigator.geolocation.getCurrentPosition(
+      p => { spot = { lat: p.coords.latitude, lon: p.coords.longitude, label: "مكانك" }; done(spot); },
+      () => done(null), { timeout: 15000, maximumAge: 600000 });
+  });
+}
+async function getPlace() {
+  const g = $("gov").value;
+  if (g) return { lat: GOVS[g][0], lon: GOVS[g][1], label: g };
+  return locate();
+}
+$("gov").addEventListener("change", () => { if (!$("gov").value) locate(); });
+
+async function weather() {
+  const p = await getPlace();
+  if (!p) return null;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,wind_speed_10m&hourly=precipitation_probability&forecast_hours=6&timezone=auto`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("weather");
+  const j = await res.json();
+  const t = j.current.temperature_2m, w = j.current.wind_speed_10m;
+  const rain = Math.max(...j.hourly.precipitation_probability);
+  const key = rain >= 30 ? "rain" : (w < 5 || w > 16) ? "wind" : t > 28 ? "hot" : "ok";
+  return { key, line: `${p.label}: حرارة ${t}°، رياح ${w} كم/س، احتمال مطر ${rain}%` };
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+document.querySelectorAll(".file").forEach(input => input.addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const card = $("card");
+  card.style.display = "none";
+  player.pause();
+  player.src = "v_unsure.mp3"; player.muted = true;
+  player.play().then(() => player.pause()).catch(() => {}).finally(() => player.muted = false);
+  if (!$("gov").value) locate();
+  $("status").textContent = "بنمسح الورقة...";
+  try {
+    const img = $("preview");
+    img.src = window.URL.createObjectURL(file);
+    $("frame").style.display = "block";
+    await img.decode();
+    $("frame").classList.add("scan");
+    await wait(900);
+    $("status").textContent = "بنحلل البقع والألوان...";
+    await wait(900);
+    $("status").textContent = "بنقارن بـ21 حالة...";
+    await wait(900);
+    const out = await session.run({ image: toTensor(img) });
+    const logits = Array.from(out.logits.data);
+    const m = Math.max(...logits);
+    const ex = logits.map(v => Math.exp(v - m));
+    const sum = ex.reduce((a, b) => a + b, 0);
+    const best = ex.indexOf(Math.max(...ex));
+    const conf = ex[best] / sum;
+    const d = INFO[meta.classes[best]];
+    $("frame").classList.remove("scan");
+    let audio;
+    if (conf < 0.7) {
+      card.innerHTML = "<h2>مش متأكد</h2><p>صوّر ورقة واحدة من قريب في نور كويس، أو اسأل مهندس زراعي.</p>";
+      audio = ["v_unsure.mp3"];
+    } else {
+      card.innerHTML = `<h2>${d.crop}: ${d.disease}</h2><p><b>تعمل إيه النهارده:</b> ${d.todo}</p><p id="wx"></p><p><small>ثقة الموديل: ${Math.round(conf * 100)}%</small></p>`;
+      audio = [d.audio];
+      if (d.spray) {
+        const show = async () => {
+          $("wx").textContent = "بنشوف الجو...";
+          try {
+            const w = await weather();
+            if (!w) { $("wx").textContent = "مقدرناش نحدد مكانك، اختار محافظتك من القايمة فوق."; return; }
+            $("wx").innerHTML = `<b>${WEATHER[w.key]}</b><br><small>${w.line}</small>`;
+            audio.splice(1, 1, `v_${w.key}.mp3`);
+          } catch (err) {
+            $("wx").textContent = "معرفناش نجيب الطقس دلوقتي.";
+          }
+        };
+        card.style.display = "block";
+        $("gov").onchange = () => { if ($("wx")) show(); };
+        await show();
+      } else $("gov").onchange = null;
+    }
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = "اسمع الكرت";
+    b.onclick = () => play(audio);
+    card.appendChild(b);
+    card.style.display = "block";
+    play(audio);
+    $("status").textContent = "جاهز";
+  } catch (err) {
+    $("frame").classList.remove("scan");
+    $("status").textContent = "معرفناش نفحص الصورة: " + err.message;
+  }
+  e.target.value = "";
+}));
+init();
+</script>
+</body>
+</html>
